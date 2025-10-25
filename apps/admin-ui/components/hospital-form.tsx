@@ -1,17 +1,10 @@
 import React, { useState } from "react";
 import { Formik } from "formik";
 import * as Yup from "yup";
-import { View, ScrollView } from "react-native";
+import { View, ScrollView, Alert } from "react-native";
 import { tw , MyTextInput , MyButton , CustomDropdown , MyText , MultiSelectDropdown , ImageUploader } from "common-ui";
 import { useNavigation } from "@react-navigation/native";
-import {
-  useGetHospitalById,
-  useUpdateHospital,
-  useCreateHospital,
-  useGetPotentialHospitalAdmins,
-  useHospitalAdminDashboard,
-} from "@/api-hooks/hospital.api";
-import { useGetPotentialDoctorEmployees } from "@/api-hooks/hospital-admin.api";
+import { trpc } from "@/src/trpc";
 import { ErrorToast, SuccessToast } from "@/services/toaster";
 import AppContainer from "@/components/app-container";
 import { Chip } from "react-native-paper";
@@ -44,25 +37,34 @@ function HospitalForm({
 }: Omit<HospitalFormProps, "onSubmit" | "onCancel">) {
   const navigation = useNavigation();
   const {
-    data: hospitalDetails,
+    data: hospitalInfo,
     isLoading,
     refetch: refetchHospitalInfo,
-  } = useGetHospitalById(initialValues.id);
-  
+  } = trpc.hospital.getHospitalById.useQuery(
+    { hospitalId: initialValues.id! },
+    { enabled: !!initialValues.id }
+  );
+
 
   const isAdmin = useIsAdmin();
 
-  const { mutate: updateHospitalDetails } = useUpdateHospital();
-  const { mutate: createHospital } = useCreateHospital();
+  // TODO: Add updateHospital and createHospital procedures to tRPC
+  // const { mutate: updateHospitalDetails } = trpc.hospital.updateHospital.useMutation();
+  // const { mutate: createHospital } = trpc.hospital.createHospital.useMutation();
+  const { mutate: updateHospitalDetails } = trpc.hospital.updateHospital.useMutation();
+  const { mutate: createHospital } = trpc.hospital.createHospital.useMutation();
   const { data: potentialAdmins, isLoading: isLoadingAdmins } =
-    useGetPotentialHospitalAdmins();
+    trpc.hospital.getPotentialHospitalAdmins.useQuery();
   const { data: potentialDoctors, isLoading: potentialDoctorsLoading } =
-    useGetPotentialDoctorEmployees();
+    trpc.doctor.getUnassignedDoctors.useQuery();
   const {
     data: dashboardData,
     isLoading: dashboardLoading,
     refetch: refetchDashboardData,
-  } = useHospitalAdminDashboard(initialValues.id);
+  } = trpc.hospital.getHospitalAdminDashboard.useQuery(
+    { hospitalId: initialValues.id! },
+    { enabled: !!initialValues.id }
+  );
   
   const [selectedDoctorIds, setSelectedDoctorIds] = useState<
     (string | number)[]
@@ -80,18 +82,14 @@ function HospitalForm({
   // Load existing images when editing a hospital
   React.useEffect(() => {
     // This will run both on initial load and after refetch
-    if (hospitalDetails?.hospitalImages && hospitalDetails.hospitalImages.length > 0) {
-      // Convert existing image URLs to the format expected by the image uploader
-      const initialExistingImages = hospitalDetails.hospitalImages.map((url: string) => ({
-        uri: url
+    if (hospitalInfo?.hospital.hospitalImages && hospitalInfo.hospital.hospitalImages.length > 0) {
+      const initialExistingImages = hospitalInfo.hospital.hospitalImages.map((url: string) => ({
+        uri: url,
+        isExisting: true,
       }));
       setExistingImages(initialExistingImages);
-      // When refetching after a successful update, newImages should be cleared
-      // because they are now part of the existing images from the backend
-    } else {
-      setExistingImages([]);
     }
-  }, [hospitalDetails?.hospitalImages]);
+  }, [hospitalInfo]);
 
   const handleImageUpload = usePickImage({
     setFile: (images) => {
@@ -150,10 +148,18 @@ function HospitalForm({
 
 
       if (initialValues.id) {
-        
-        formData.append("id", initialValues.id.toString());
+        // Update existing hospital
         updateHospitalDetails(
-           formData,
+          {
+            hospitalId: initialValues.id,
+            name: values.name,
+            description: values.description,
+            address: values.address,
+            adminsToAdd: selectedAdminIds.filter(id => typeof id === 'number') as number[],
+            adminsToRemove: adminsToRemove,
+            doctorsToAdd: selectedDoctorIds.filter(id => typeof id === 'number') as number[],
+            doctorsToRemove: doctorsToRemove,
+          },
           {
             onSuccess: () => {
               SuccessToast("Hospital updated successfully");
@@ -169,20 +175,14 @@ function HospitalForm({
               refetchDashboardData();
             },
             onError: (error) => {
-              ErrorToast(error.message || "Failed to update hospital");
+              console.error("Error updating hospital:", error);
+              Alert.alert(
+                "Error",
+                error.message || "Failed to update hospital. Please try again."
+              );
             },
           }
         );
-      } else {
-        console.log('calling create api')
-        createHospital(formData, {
-          onSuccess: () => {
-            SuccessToast("Hospital added successfully");
-          },
-          onError: (error) => {
-            ErrorToast(error.message || "Failed to add hospital");
-          },
-        });
       }
     } catch (error) {
       console.error("Error submitting hospital:", error);
@@ -233,12 +233,13 @@ function HospitalForm({
 
   const mergedInitialValues = {
     ...initialHospitalValues,
-    ...hospitalDetails,
+    ...hospitalInfo,
+    description: hospitalInfo?.hospital.description || "",
   };
 
   const adminOptions = potentialAdmins
     ? potentialAdmins.map((admin) => ({
-        label: `${admin.name} (${admin.username}) - ${admin.roles?.join(", ")}`,
+        label: `${admin.name} (${admin.username}) - ${admin.roles}`,
         value: admin.id,
       }))
     : [];

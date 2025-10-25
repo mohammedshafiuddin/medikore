@@ -11,11 +11,8 @@ import {
 import { tw , MyText } from "common-ui";
 import { ThemedView } from "@/components/ThemedView";
 import { useAuth } from "@/components/context/auth-context";
-import { useHospitalAdminDashboard } from "@/api-hooks/hospital.api";
-import {
-  useHospitalTodaysTokens,
-  useUpdateDoctorAvailability,
-} from "@/api-hooks/token.api";
+import { trpc } from "@/src/trpc";
+
 import { ErrorToast, SuccessToast } from "@/services/toaster";
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -28,6 +25,7 @@ interface HospitalAdminDashboardProps {
 
 const HospitalAdminDashboard: React.FC<HospitalAdminDashboardProps> = () => {
   const { responsibilities } = useAuth();
+  
   const hospitalId = responsibilities?.hospitalAdminFor;
   const [refreshing, setRefreshing] = React.useState(false);
   // State for tracking updates
@@ -44,7 +42,7 @@ const HospitalAdminDashboard: React.FC<HospitalAdminDashboardProps> = () => {
     isError,
     error,
     refetch,
-  } = useHospitalAdminDashboard(hospitalId);
+  } = trpc.hospital.getHospitalAdminDashboard.useQuery({ hospitalId: hospitalId! }, { enabled: !!hospitalId });
 
   // Setup mutation for updating availability with destructured properties
   const {
@@ -52,7 +50,7 @@ const HospitalAdminDashboard: React.FC<HospitalAdminDashboardProps> = () => {
     isPending: isUpdatingAvailability,
     isError: hasUpdateError,
     error: updateError,
-  } = useUpdateDoctorAvailability();
+  } = trpc.token.updateDoctorAvailability.useMutation();
 
   // Handle refresh
   const onRefresh = React.useCallback(async () => {
@@ -87,7 +85,7 @@ const HospitalAdminDashboard: React.FC<HospitalAdminDashboardProps> = () => {
     // Prepare the update payload
     const update = {
       doctorId: doctor.id,
-      date: dashboardData.currentDate,
+      date: dashboardData!.currentDate,
       tokenCount: doctor.totalTokenCount,
       filledTokenCount: newTokensIssued,
       consultationsDone: doctor.consultationsDone,
@@ -95,11 +93,11 @@ const HospitalAdminDashboard: React.FC<HospitalAdminDashboardProps> = () => {
     };
 
     // Send the update to the server
-    updateAvailability([update], {
+    updateAvailability(update, {
       onSuccess: () => {
         SuccessToast("Tokens updated successfully");
       },
-      onError: (err: Error) => {
+      onError: (err: any) => {
         console.error("Error updating tokens:", err);
         Alert.alert(
           "Update Failed",
@@ -135,7 +133,7 @@ const HospitalAdminDashboard: React.FC<HospitalAdminDashboardProps> = () => {
     // Prepare the update payload
     const update = {
       doctorId: doctor.id,
-      date: dashboardData.currentDate,
+      date: dashboardData!.currentDate,
       tokenCount: doctor.totalTokenCount,
       filledTokenCount: doctor.tokensIssuedToday,
       consultationsDone: newConsultationsDone,
@@ -143,11 +141,11 @@ const HospitalAdminDashboard: React.FC<HospitalAdminDashboardProps> = () => {
     };
 
     // Send the update to the server
-    updateAvailability([update], {
+    updateAvailability(update, {
       onSuccess: () => {
         SuccessToast("Consultations count updated successfully");
       },
-      onError: (err: Error) => {
+      onError: (err: any) => {
         console.error("Error updating consultations:", err);
         Alert.alert(
           "Update Failed",

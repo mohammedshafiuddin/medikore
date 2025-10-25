@@ -12,6 +12,8 @@ import { useColorScheme } from "@/hooks/useColorScheme";
 import { View } from "react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
 import queryClient from "@/utils/queryClient";
+import { trpc } from "@/src/trpc";
+import { trpcClient } from "@/src/trpc/client";
 import { AuthProvider } from "@/components/context/auth-context";
 import { usePathname } from "expo-router";
 import Toast from "react-native-toast-message";
@@ -37,9 +39,11 @@ export default function RootLayout() {
       <View style={{ flex: 1, backgroundColor: "white" }}>
         <NotificationProvider>
           <QueryClientProvider client={queryClient}>
-            <AuthProvider>
-              <Stack screenOptions={{ headerShown: false }} />
-            </AuthProvider>
+            <trpc.Provider client={trpcClient} queryClient={queryClient}>
+              <AuthProvider>
+                <Stack screenOptions={{ headerShown: false }} />
+              </AuthProvider>
+            </trpc.Provider>
           </QueryClientProvider>
         </NotificationProvider>
       </View>

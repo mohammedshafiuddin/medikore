@@ -16,6 +16,8 @@ import { AuthProvider } from "@/components/context/auth-context";
 import Toast from "react-native-toast-message";
 import { NotificationProvider } from "@/services/notif-service/notif-context";
 import { Provider as PaperProvider } from 'react-native-paper';
+import { trpc } from "@/src/trpc";
+import { trpcClient } from "@/src/trpc/client";
 // import {
 //   NotificationContext,
 //   NotificationProvider,
@@ -37,13 +39,15 @@ export default function RootLayout() {
       <View style={{ flex: 1, backgroundColor: "white" }}>
         <NotificationProvider>
           <QueryClientProvider client={queryClient}>
-            <PaperProvider>
+            <trpc.Provider client={trpcClient} queryClient={queryClient}>
+              <PaperProvider>
 
-            <AuthProvider>
+              <AuthProvider>
 
-              <Stack screenOptions={{ headerShown: false }} />
-            </AuthProvider>
-            </PaperProvider>
+                <Stack screenOptions={{ headerShown: false }} />
+              </AuthProvider>
+              </PaperProvider>
+            </trpc.Provider>
           </QueryClientProvider>
         </NotificationProvider>
       </View>

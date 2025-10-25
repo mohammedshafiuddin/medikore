@@ -13,17 +13,9 @@ import DoctorDetails from "@/components/doctor-details";
 import { ThemedView } from "@/components/ThemedView";
 import { Ionicons } from "@expo/vector-icons";
 import { useThemeColor } from "@/hooks/useThemeColor";
-import {
-  useGetDoctorAvailabilityForNextDays,
-  useUpdateDoctorAvailability,
-} from "@/api-hooks/token.api";
-import { useGetUserById, useUpdateBusinessUser } from "@/api-hooks/user.api";
+import { trpc } from "@/src/trpc";
 import { User, DashboardDoctor } from "common-ui/shared-types";
 import AppContainer from "./app-container";
-import {
-  useMarkDoctorLeave,
-  useGetDoctorUpcomingLeaves,
-  useUpdateDoctorInning } from "@/api-hooks/doctor.api";
 import OfflineTokenDialog from "./OfflineTokenDialog";
 
 interface AdminDoctorDetailsProps {
@@ -61,17 +53,20 @@ const DoctorAvailabilitySection: React.FC<DoctorAvailabilitySectionProps> = ({
     data: availabilityData,
     isLoading,
     isError,
-  } = useGetDoctorAvailabilityForNextDays(doctorId, false);
+  } = trpc.token.getDoctorAvailabilityForNextDays.useQuery(
+    { doctorId, fullMonth: false },
+    { enabled: !!doctorId }
+  );
 
   // Update local state when data is fetched
   useEffect(() => {
-    if (availabilityData && availabilityData.availabilities) {
+    if (availabilityData?.availabilities) {
       setLocalAvailabilities(availabilityData.availabilities);
     }
   }, [availabilityData]);
 
   // Setup mutation for updating availability
-  const updateAvailabilityMutation = useUpdateDoctorAvailability();
+  const updateAvailabilityMutation = trpc.token.updateDoctorAvailability.useMutation();
 
   // Function to open dialog for updating availability
   const openUpdateDialog = (
@@ -161,12 +156,12 @@ const DoctorAvailabilitySection: React.FC<DoctorAvailabilitySectionProps> = ({
     const update = {
       doctorId,
       date: selectedDate,
-      tokenCount: newTokenCount,
-      isStopped,
+      totalTokenCount: newTokenCount,
+      filledTokenCount: currentItem?.availability?.filledTokenCount || 0,
       consultationsDone: currentItem?.availability
         ? currentItem.availability.consultationsDone
         : 0,
-      isLeave: isOnLeave,
+      isStopped,
     };
 
     updateAvailabilityMutation.mutate([update], {
@@ -234,7 +229,7 @@ const DoctorAvailabilitySection: React.FC<DoctorAvailabilitySectionProps> = ({
     const update = {
       doctorId,
       date: date,
-      tokenCount: availability.totalTokenCount,
+      totalTokenCount: availability.totalTokenCount,
       isStopped: availability.isStopped,
       filledTokenCount: newCount,
       consultationsDone: availability.consultationsDone,
@@ -304,7 +299,7 @@ const DoctorAvailabilitySection: React.FC<DoctorAvailabilitySectionProps> = ({
     const update = {
       doctorId,
       date: date,
-      tokenCount: availability.totalTokenCount,
+      totalTokenCount: availability.totalTokenCount,
       isStopped: availability.isStopped,
       filledTokenCount: availability.filledTokenCount,
       consultationsDone: newCount,
@@ -593,7 +588,7 @@ const LeaveManagementSection: React.FC<LeaveManagementSectionProps> = ({
     data: upcomingLeaves,
     isLoading: isLeavesLoading,
     isError: isLeavesError,
-  } = useGetDoctorUpcomingLeaves(doctorId);
+  } = trpc.doctor.getDoctorUpcomingLeaves.useQuery({ doctorId }, { enabled: !!doctorId });
   const accentColor = useThemeColor(
     { light: "#4f46e5", dark: "#818cf8" },
     "tint"
@@ -601,7 +596,7 @@ const LeaveManagementSection: React.FC<LeaveManagementSectionProps> = ({
 
   // State for holiday dialog
   const { mutate: markDoctorLeave, isPending: isMarkingLeave } =
-    useMarkDoctorLeave();
+    trpc.doctor.markDoctorLeave.useMutation();
   const [holidayDialogOpen, setHolidayDialogOpen] = useState(false);
   const [holidayStartDate, setHolidayStartDate] = useState<Date | null>(null);
   const [holidayEndDate, setHolidayEndDate] = useState<Date | null>(null);
@@ -760,9 +755,12 @@ export default function UserDetailsAdminPov({
     const [pauseReason, setPauseReason] = useState("");
     const [pauseDate, setPauseDate] = useState<Date | null>(null);
     const { mutate: updateDoctorInning, isPending: isUpdatingInning } =
-      useUpdateDoctorInning();
+      trpc.doctor.updateDoctorInning.useMutation();
     const { data: availabilityData, isLoading: isAvailabilityLoading } =
-      useGetDoctorAvailabilityForNextDays(doctorId, false);
+      trpc.token.getDoctorAvailabilityForNextDays.useQuery(
+        { doctorId, fullMonth: false },
+        { enabled: !!doctorId }
+      );
 
     // Find today's availability
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -902,10 +900,13 @@ export default function UserDetailsAdminPov({
   }
 
   // Fetch doctor details for the doctor name in the dialog
-  const { data: doctorDetails } = useGetUserById(doctorId);
+  const { data: doctorDetails } = trpc.user.getUserById.useQuery({ userId: doctorId });
 
   // Check today's availability for offline token button
-  const { data: availabilityData } = useGetDoctorAvailabilityForNextDays(doctorId, false);
+  const { data: availabilityData } = trpc.token.getDoctorAvailabilityForNextDays.useQuery(
+    { doctorId, fullMonth: false },
+    { enabled: !!doctorId }
+  );
   const todayStr = new Date().toISOString().slice(0, 10);
   const todayAvailability = availabilityData?.availabilities?.find(
     (a: any) => a.date === todayStr

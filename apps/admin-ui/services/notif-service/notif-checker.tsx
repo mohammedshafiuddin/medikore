@@ -1,4 +1,4 @@
-import {useAddPushToken, useHasPushToken } from "@/api-hooks/user.api";
+import { trpc } from "@/src/trpc";
 import React from "react";
 import { useNotification } from "./notif-context";
 import { BottomDialog } from "common-ui";

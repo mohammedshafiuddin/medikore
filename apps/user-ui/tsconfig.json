@@ -6,6 +6,7 @@
       "@/*": [
         "./*"
       ],
+      "shared-types": ["../shared-types"],
       "common-ui": ["../../packages/ui"],
       "common-ui/*": ["../../packages/ui/*"]
     }

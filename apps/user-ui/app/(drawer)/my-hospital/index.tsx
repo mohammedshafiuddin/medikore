@@ -8,7 +8,7 @@ import HorizontalImageScroller from '@/components/HorizontalImageScroller';
 import { MyButton } from 'common-ui';
 import { ThemedView } from '@/components/ThemedView';
 import { useAuth } from '@/components/context/auth-context';
-import { useGetHospitalById, useHospitalAdminDashboard } from '@/api-hooks/hospital.api';
+import { trpc } from '@/src/trpc';
 import { useThemeColor } from '@/hooks/useThemeColor';
 import { AppContainer } from 'common-ui';
 import { ROLE_NAMES } from '@/lib/constants';
@@ -18,18 +18,17 @@ export default function MyHospital() {
   const { responsibilities } = useAuth();
   const hospitalId = responsibilities?.hospitalAdminFor || undefined;
   
-  const { 
-    data: hospital, 
-    isLoading: isLoadingHospital, 
-    error: hospitalError 
-  } = useGetHospitalById(hospitalId);
-  
-  
+  const {
+    data: hospital,
+    isLoading: isLoadingHospital,
+    error: hospitalError
+  } = trpc.hospital.getHospitalById.useQuery({ hospitalId });
+
   const {
     data: dashboardData,
     isLoading: isLoadingDashboard,
     error: dashboardError
-  } = useHospitalAdminDashboard(hospitalId);
+  } = trpc.hospital.getHospitalAdminDashboard.useQuery({ hospitalId }, { enabled: !!hospitalId });
   
   const accentColor = useThemeColor({ light: "#4f46e5", dark: "#818cf8" }, "tint");
   

@@ -46,8 +46,7 @@
           "backgroundColor": "#ffffff"
         }
       ],
-      "expo-secure-store",
-      "./withPhonepe.js"
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

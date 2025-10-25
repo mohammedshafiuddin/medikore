@@ -3,7 +3,8 @@ import { Link } from 'expo-router';
 import { DataTable, tw } from 'common-ui';
 import type { Column } from 'common-ui/src/components/data-table';
 import dayjs from 'dayjs';
-import { useGetHospitalPatientHistory } from '@/api-hooks/token.api';
+import { trpc } from '@/src/trpc';
+// Migrated to tRPC - hook removed
 
 interface Patient {
   id: number;
@@ -28,10 +29,10 @@ function MyPatients({ searchQuery = '', filters = {} }: Props) {
   const [itemsPerPage, setItemsPerPage] = useState(20);
   const numberOfItemsPerPageList = [10, 20, 50];
 
-  const { data, isLoading, isError, error } = useGetHospitalPatientHistory(
+  const { data, isLoading, isError, error } = trpc.token.getHospitalPatientHistory.useQuery({
     page,
-    itemsPerPage
-  );
+    limit: itemsPerPage,
+  });
 
   // Effect to reset when filters change
   useEffect(() => {
@@ -52,8 +53,22 @@ function MyPatients({ searchQuery = '', filters = {} }: Props) {
   const from = (page - 1) * itemsPerPage;
   const to = Math.min(page * itemsPerPage, totalCount);
 
+  // Transform tRPC data to match Patient interface
+  const transformedPatients: Patient[] = data?.patients.map(patient => ({
+    id: patient.id,
+    name: patient.name,
+    mobile: patient.mobile || '',
+    age: 0, // Not available in current tRPC response
+    gender: 'Unknown', // Not available in current tRPC response
+    totalTokens: patient.totalConsultations,
+    lastVisitDate: patient.lastConsultation,
+    firstVisitDate: patient.lastConsultation, // Using lastConsultation as placeholder
+    completedTokens: patient.totalConsultations,
+    upcomingTokens: 0, // Not available in current tRPC response
+  })) || [];
+
   // Filter patients based on searchQuery
-  const filteredPatients = patients.filter(patient =>
+  const filteredPatients = transformedPatients.filter(patient =>
     patient.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     patient.mobile.includes(searchQuery)
   );

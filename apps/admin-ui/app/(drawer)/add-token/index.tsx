@@ -3,12 +3,8 @@ import { View, ScrollView, ActivityIndicator, TouchableOpacity } from "react-nat
 import { MyText, tw, CustomDropdown, MyTextInput, MyButton } from "common-ui";
 import { ThemedView } from "@/components/ThemedView";
 import AppContainer from "@/components/app-container";
-import { useGetMyDoctors } from "@/api-hooks/my-doctors.api";
-import { useSearchUserByMobile } from "@/api-hooks/user.api";
-import {
-  useGetDoctorAvailabilityForNextDays,
-  useCreateLocalToken,
-} from "@/api-hooks/token.api";
+import { trpc } from "@/src/trpc";
+
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { Formik } from "formik";
@@ -101,14 +97,17 @@ export default function AddTokenScreen() {
     data: doctors,
     isLoading: doctorsLoading,
     isError: doctorsError,
-  } = useGetMyDoctors({ enabled: true });
+  } = trpc.myDoctors.getMyDoctors.useQuery();
   const [selectedDoctorId, setSelectedDoctorId] = useState<number | null>(null);
 
   const {
     data: availability,
     isLoading: availabilityLoading,
     isError: availabilityError,
-  } = useGetDoctorAvailabilityForNextDays(selectedDoctorId || undefined, false);
+  } = trpc.token.getDoctorAvailabilityForNextDays.useQuery(
+    { doctorId: selectedDoctorId! },
+    { enabled: !!selectedDoctorId }
+  );
 
   const [mobileNumber, setMobileNumber] = useState("");
   const [showNewPatientForm, setShowNewPatientForm] = useState(false);
@@ -117,11 +116,11 @@ export default function AddTokenScreen() {
   );
 
   const { data: patients, isLoading: patientsLoading } =
-    useSearchUserByMobile(mobileNumber);
-  const { mutate: createLocalToken } = useCreateLocalToken();
+    trpc.user.searchUsersByMobile.useQuery({ mobile: mobileNumber }, {enabled: mobileNumber.length === 10});
+  const { mutate: createOfflineToken } = trpc.token.createOfflineToken.useMutation();
 
   const handleSelectPatient = (patientId: number | string) => {
-    const patient = patients?.find((p) => p.id === patientId);
+    const patient = patients?.users?.find((p) => p.id === patientId);
     if (patient) {
       setSelectedPatient(patient as token_user);
       setShowNewPatientForm(false); // Hide new patient form if it was open
@@ -138,14 +137,16 @@ export default function AddTokenScreen() {
   const handleFormSubmit = useCallback(
     (values: any) => {
       // console.log("Form submitted", values);
+      const today = new Date().toISOString().split("T")[0];
       const payload = {
-        ...values,
-        doctorId: selectedDoctorId,
+        doctorId: selectedDoctorId!,
+        patientName: values.patientName,
+        patientMobile: values.mobileNumber,
+        symptoms: values.reason || '',
+        date: today,
       };
-      // console.log({payload, selectedDoctorId})
-      console.log({payload})
 
-       createLocalToken(payload, {
+       createOfflineToken(payload, {
          onSuccess: () => {
            SuccessToast("Token booked successfully!");
 
@@ -162,7 +163,7 @@ export default function AddTokenScreen() {
          },
        });
     },
-    [selectedDoctorId, createLocalToken]
+    [selectedDoctorId, createOfflineToken]
   );
 
   // Load stored doctor selection on mount
@@ -479,13 +480,13 @@ export default function AddTokenScreen() {
 
             {patientsLoading && <ActivityIndicator style={tw`mt-4`} />}
 
-            {patients && patients.length > 0 && (
+            {patients && patients.users.length > 0 && (
               <View style={tw`mt-4`}>
                 <MyText style={tw`mb-2 text-gray-600`}>
                   Select from existing patients:
                 </MyText>
                 <View style={tw`flex-row flex-wrap`}>
-                  {patients.map((p) => (
+                  {patients.users.map((p) => (
                     <Chip
                       key={p.id}
                       onPress={() => handleSelectPatient(p.id)}

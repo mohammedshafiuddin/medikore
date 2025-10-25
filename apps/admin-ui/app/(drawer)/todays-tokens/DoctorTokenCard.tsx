@@ -3,7 +3,7 @@ import { View, Alert, TextInput } from 'react-native';
 import { MyText , tw } from "common-ui";
 import { DoctorTodayToken } from 'common-ui/shared-types';
 import { Ionicons } from '@expo/vector-icons';
-import { useUpdateTokenStatus } from '@/api-hooks/token.api';
+import { trpc } from '@/src/trpc';
 import { LinearGradient } from 'expo-linear-gradient';
 
 interface DoctorTokenCardProps {
@@ -41,7 +41,7 @@ const DoctorTokenCard: React.FC<DoctorTokenCardProps> = ({ token, onMarkNoShow, 
   const [notesInput, setNotesInput] = useState(token.consultationNotes || '');
   
   // Use the update token status hook
-  const { mutate: updateTokenStatus } = useUpdateTokenStatus();
+  const { mutate: updateTokenStatus } = trpc.token.updateTokenStatus.useMutation();
 
   // Handle marking as no show
   const handleMarkNoShow = () => {

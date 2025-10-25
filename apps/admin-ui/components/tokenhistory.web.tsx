@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import TokenHistoryWebView from './TokenHistoryWebView';
-import { useGetHospitalTokenHistory, TokenHistoryFilters } from '@/api-hooks/token.api';
+import { trpc } from '@/src/trpc';
+import type { TokenHistoryFilters } from '@/api-hooks/token.api';
+// Migrated to tRPC - hook removed
 
 interface Props {
   itemsPerPage?: number;
@@ -11,11 +13,11 @@ function TokenHistory({ itemsPerPage: initialItemsPerPage = 10, filters = {} }: 
   const [page, setPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(initialItemsPerPage);
 
-  const { data, isLoading, isError, error } = useGetHospitalTokenHistory(
+  const { data, isLoading, isError, error } = trpc.token.getHospitalTokenHistory.useQuery({
     page,
-    itemsPerPage,
-    filters
-  );
+    limit: itemsPerPage,
+    filters,
+  });
 
   // Effect to reset when filters change
   useEffect(() => {

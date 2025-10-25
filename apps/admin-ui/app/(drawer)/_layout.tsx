@@ -31,8 +31,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRoles } from "@/components/context/roles-context";
 import { useAuth } from "@/components/context/auth-context";
 import { useCurrentUserId } from "@/hooks/useCurrentUserId";
-import { useGetUserById } from "../../api-hooks/user.api";
-import { useGetMyDoctors } from "@/api-hooks/my-doctors.api";
+import { trpc } from "@/src/trpc";
 import DashboardHeader from "@/components/dashboard-header";
 import { NavigationContainer } from "@react-navigation/native";
 
@@ -317,7 +316,7 @@ function CustomDrawerContent(props: any) {
   const { theme } = useTheme();
   // const {userId} = useCurrentUserId();
   const { userId } = useAuth();
-  const { data: user, refetch: refetchUserDetails } = useGetUserById(userId);
+  const { data: user, refetch: refetchUserDetails } = trpc.user.getUserById.useQuery({ userId: userId as number }, { enabled: !!userId });
 
   const router = useRouter();
 
@@ -327,7 +326,7 @@ function CustomDrawerContent(props: any) {
   const shouldFetchMyDoctors =
     Boolean(isHospitalAdmin) || Boolean(isDoctorSecretary);
 
-  const { data: myDoctors } = useGetMyDoctors({
+  const { data: myDoctors } = trpc.myDoctors.getMyDoctors.useQuery(undefined, {
     enabled: shouldFetchMyDoctors,
   });
 

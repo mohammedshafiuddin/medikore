@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Image, TouchableOpacity, Alert } from 'react-native';
 import { MyText , tw } from "common-ui";
-import { useGetDoctorById, useGetUserById } from '@/api-hooks/user.api';
+import { trpc } from '@/src/trpc';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
@@ -14,8 +14,7 @@ interface DoctorDetailsProps {
 
 const DoctorDetails: React.FC<DoctorDetailsProps> = ({ doctorId, onPress, showFullDetails = false, onEditPress }) => {
   const router = useRouter();
-  // const { data: doctor, isLoading, isError, error } = useGetUserById(doctorId);
-  const { data: doctor, isLoading, isError, error } = useGetDoctorById(doctorId);
+  const { data: doctor, isLoading, isError, error } = trpc.user.getDoctorById.useQuery({ userId: doctorId });
 
   // Handle loading state
   if (isLoading) {

@@ -10,7 +10,7 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { tw , MyText , MyButton , Checkbox } from "common-ui";
 import { useThemeColor } from "@/hooks/useThemeColor";
-import { useGetDoctorAvailabilityForNextDays, useUpdateDoctorAvailability } from "@/api-hooks/token.api";
+import { trpc } from "@/src/trpc";
 import AppContainer from "@/components/app-container";
 import { SuccessToast } from "@/services/toaster";
 import dayjs from "dayjs";
@@ -33,10 +33,10 @@ const DoctorAvailabilityCalendar: React.FC = () => {
     data: availabilityData,
     isLoading,
     isError,
-  } = useGetDoctorAvailabilityForNextDays(doctorIdNumber, true);
+  } = trpc.token.getDoctorAvailabilityForNextDays.useQuery({ doctorId: doctorIdNumber, fullMonth: true });
 
   // Setup mutation for updating availability
-  const updateAvailabilityMutation = useUpdateDoctorAvailability();
+  const updateAvailabilityMutation = trpc.token.updateDoctorAvailability.useMutation();
 
   // Generate 30 days from today
   const generate30Days = () => {

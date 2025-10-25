@@ -4,7 +4,8 @@ import { MyText, tw } from 'common-ui';
 import { Ionicons } from '@expo/vector-icons';
 import TokenHistoryCard from './TokenHistoryCard';
 import PaperPagination from './paper-pagination';
-import { useGetHospitalTokenHistory, TokenHistoryFilters } from '@/api-hooks/token.api';
+import { trpc } from '@/src/trpc';
+import type { TokenHistoryFilters } from '@/api-hooks/token.api';
 
 interface Props {
   itemsPerPage?: number;
@@ -15,11 +16,11 @@ function TokenHistory({ itemsPerPage: initialItemsPerPage = 10, filters = {} }: 
   const [page, setPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(initialItemsPerPage);
 
-  const { data, isLoading, isError, error } = useGetHospitalTokenHistory(
+  const { data, isLoading, isError, error } = trpc.token.getHospitalTokenHistory.useQuery({
     page,
-    itemsPerPage,
-    filters
-  );
+    limit: itemsPerPage,
+    filters: filters as any
+  });
 
   // Effect to reset when filters change
   useEffect(() => {
@@ -55,7 +56,7 @@ function TokenHistory({ itemsPerPage: initialItemsPerPage = 10, filters = {} }: 
     );
   }
 
-  const tokens = data?.tokens || [];
+  const tokens = (data?.tokens || []) as any[];
   const totalCount = data?.totalCount || 0;
 
   return (

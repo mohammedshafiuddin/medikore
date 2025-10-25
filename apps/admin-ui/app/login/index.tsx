@@ -4,7 +4,6 @@ import { Text, TextInput, Button } from "react-native-paper";
 import { useForm, Controller } from "react-hook-form";
 import * as SecureStore from "expo-secure-store";
 
-import { useLogin, LoginResponse } from "@/api-hooks/auth.api";
 import { useFocusEffect, useLocalSearchParams, useRouter , Link } from "expo-router";
 
 import { MyButton , MyText , StorageService , tw , MyTextInput , useTheme , BottomDialog } from "common-ui";

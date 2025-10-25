@@ -8,12 +8,12 @@ import { useRoles } from '@/components/context/roles-context'
 import useHideDrawerHeader from '@/hooks/useHideDrawerHeader'
 import HospitalAdminDashboard from '@/components/hospital-admin-dashboard'
 import { useAuth } from '@/components/context/auth-context'
-import { useGetUserById } from '@/api-hooks/user.api'
+import { trpc } from '@/src/trpc'
 
 function Index() {
     const roles = useRoles()
     const { userId } = useAuth()
-    const { data: user, isLoading: isUserLoading } = useGetUserById(userId)
+    const { data: user, isLoading: isUserLoading } = trpc.user.getUserById.useQuery({ userId })
     
     const accentColor = useThemeColor({ light: '#4f46e5', dark: '#818cf8' }, 'tint')
     

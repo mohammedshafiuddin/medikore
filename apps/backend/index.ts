@@ -7,6 +7,9 @@ import seed from './src/db/seed';
 import { db } from './src/db/db_index';
 import mainRouter from './src/main-router';
 import initFunc from './src/lib/init';
+import { createExpressMiddleware } from '@trpc/server/adapters/express';
+import { appRouter } from './src/trpc/routers/index';
+import jwt from 'jsonwebtoken';
 
 
 const app = express();
@@ -22,7 +25,23 @@ app.use((req, res, next) => {
   next();
 });
 
-
+// tRPC middleware
+app.use('/trpc', createExpressMiddleware({
+  router: appRouter,
+  createContext: ({ req, res }) => {
+    let user = null;
+    const authHeader = req.headers.authorization;
+    if (authHeader?.startsWith('Bearer ')) {
+      const token = authHeader.substring(7);
+      try {
+        user = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+      } catch (err) {
+        // Invalid token, user remains null
+      }
+    }
+    return { req, res, user };
+  },
+}));
 
 app.use('/api', mainRouter)
 

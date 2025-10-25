@@ -4,7 +4,7 @@ import { MyText, tw } from 'common-ui';
 import { Ionicons } from '@expo/vector-icons';
 import PatientCard from './PatientCard';
 import PaperPagination from './paper-pagination';
-import { useGetHospitalPatientHistory } from '@/api-hooks/token.api';
+import { trpc } from '@/src/trpc';
 
 interface Props {
   searchQuery?: string;
@@ -15,10 +15,10 @@ function MyPatients({ searchQuery = '', filters = {} }: Props) {
   const [page, setPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
-  const { data, isLoading, isError, error } = useGetHospitalPatientHistory(
+  const { data, isLoading, isError, error } = trpc.token.getHospitalPatientHistory.useQuery({
     page,
-    itemsPerPage
-  );
+    limit: itemsPerPage
+  });
 
   // Effect to reset when filters change
   useEffect(() => {

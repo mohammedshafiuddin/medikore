@@ -9,8 +9,7 @@ import {
 import { tw , MyText , BottomDialog , MyTextInput , MyButton } from "common-ui";
 import  CustomDropdown from "common-ui/src/components/dropdown";
 import dayjs from "dayjs";
-import { useCreateOfflineToken } from "@/api-hooks/token.api";
-import { useSearchUserByMobile } from "@/api-hooks/user.api";
+import { trpc } from "@/src/trpc";
 import { ErrorToast, SuccessToast } from "@/services/toaster";
 import { Chip } from "react-native-paper";
 import { token_user } from "common-ui/shared-types";
@@ -41,18 +40,19 @@ const OfflineTokenDialog: React.FC<OfflineTokenDialogProps> = ({
   // Date for the token (default to current date)
   const [tokenDate, setTokenDate] = useState(dayjs().format('YYYY-MM-DD'));
 
-  const { data: patients, isLoading: patientsLoading } = useSearchUserByMobile(mobileNumber);
+  const { data: patientsData, isLoading: patientsLoading } = trpc.user.searchUsersByMobile.useQuery({ mobile: mobileNumber }, { enabled: mobileNumber.length === 10 });
+  const patients = patientsData?.users as token_user[];
 
   // Setup mutation for creating offline token
   const {
     mutate: createOfflineToken,
     isPending: isCreatingToken
-  } = useCreateOfflineToken();
+  } = trpc.token.createOfflineToken.useMutation();
 
   const handleSelectPatient = (patientId: number | string) => {
     const patient = patients?.find((p) => p.id === patientId);
     if (patient) {
-      setSelectedPatient(patient as token_user);
+      setSelectedPatient(patient);
       setShowNewPatientForm(false);
     }
   };
@@ -88,7 +88,7 @@ const OfflineTokenDialog: React.FC<OfflineTokenDialogProps> = ({
           }
           onClose();
         },
-        onError: (error: Error) => {
+        onError: (error) => {
           console.error("Error creating offline token:", error);
           ErrorToast(`Failed to issue token: ${error.message}`);
         },
@@ -160,7 +160,7 @@ const OfflineTokenDialog: React.FC<OfflineTokenDialogProps> = ({
               Select from existing patients:
             </MyText>
             <View style={tw`flex-row flex-wrap`}>
-              {patients.map((p) => (
+              {patients?.map((p) => (
                 <Chip
                   key={p.id}
                   onPress={() => handleSelectPatient(p.id)}

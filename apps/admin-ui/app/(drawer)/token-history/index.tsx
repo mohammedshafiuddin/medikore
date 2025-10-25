@@ -18,18 +18,23 @@ import {
 } from "common-ui";
 import AppContainer from "@/components/app-container";
 import { ThemedView } from "@/components/ThemedView";
-import {
-  useGetHospitalTokenHistory,
-  TokenHistoryFilters,
-} from "@/api-hooks/token.api";
-import { useGetMyDoctors } from "@/api-hooks/my-doctors.api";
-import { useSearchUserByMobile } from "@/api-hooks/user.api";
+// TokenHistoryFilters type may need to be updated to match tRPC
+// import { TokenHistoryFilters } from "@/api-hooks/token.api";
+import { trpc } from "@/src/trpc";
 import { Ionicons } from "@expo/vector-icons";
 import TokenHistoryWebView from "@/components/TokenHistoryWebView";
 import TokenHistoryCard from "@/components/TokenHistoryCard";
 import PaginationComponent from "@/components/Pagination";
 import PaperPagination from "@/components/paper-pagination";
 import TokenHistory from "@/components/tokenhistory";
+
+type TokenHistoryFilters = {
+  doctorIds?: string[];
+  patientIds?: string[];
+  statuses?: string[];
+  startDate?: string | null;
+  endDate?: string | null;
+};
 
 export default function TokenHistoryScreen() {
   const [page, setPage] = useState(1); // Use 1-based indexing for API
@@ -52,11 +57,45 @@ export default function TokenHistoryScreen() {
   // Active filter state (for the API call)
   const [activeFilters, setActiveFilters] = useState<TokenHistoryFilters>({});
 
-  const { data: doctors, isLoading: isLoadingDoctors } = useGetMyDoctors({
-    enabled: isFilterVisible,
-  });
-  const { data: patients, isLoading: patientsLoading } =
-    useSearchUserByMobile(patientMobile);
+  const { data: doctors, isLoading: isLoadingDoctors } =
+    trpc.doctor.getMyDoctors.useQuery(undefined, {
+      enabled: isFilterVisible,
+    });
+
+  const {
+    data: patientSearchResults,
+    isLoading: patientsLoading,
+  } = trpc.user.searchUsersByMobile.useQuery(
+    { mobile: patientMobile },
+    {
+      enabled: patientMobile.length >= 10,
+    }
+  );
+
+  const trpcFilters = useMemo(() => {
+    const doctorIds =
+      activeFilters.doctorIds
+        ?.map((id) => Number(id))
+        .filter((id) => !Number.isNaN(id)) || undefined;
+    const patientIds =
+      activeFilters.patientIds
+        ?.map((id) => Number(id))
+        .filter((id) => !Number.isNaN(id)) || undefined;
+    const statuses =
+      activeFilters.statuses && activeFilters.statuses.length > 0
+        ? activeFilters.statuses
+        : undefined;
+    const startDate = activeFilters.startDate || undefined;
+    const endDate = activeFilters.endDate || undefined;
+
+    return {
+      doctorIds,
+      patientIds,
+      statuses,
+      startDate,
+      endDate,
+    };
+  }, [activeFilters]);
 
   const [paginationModel, setPaginationModel] = useState({currentPage: 1, pageSize: 10})
   const statusOptions = [
@@ -68,17 +107,19 @@ export default function TokenHistoryScreen() {
   ];
 
   const patientOptions = useMemo(() => {
-    return (patients || []).map((p) => ({
+    const results = patientSearchResults?.users ?? [];
+    return results.map((p) => ({
       label: `${p.name} (${p.age})`,
       value: p.id.toString(),
     }));
-  }, [patients]);
+  }, [patientSearchResults]);
 
-  const { data, isLoading, isError, error } = useGetHospitalTokenHistory(
-    page,
-    itemsPerPage,
-    activeFilters
-  );
+  const { data, isLoading, isError, error } =
+    trpc.token.getHospitalTokenHistory.useQuery({
+      page,
+      limit: itemsPerPage,
+      filters: trpcFilters,
+    });
 
   const doctorOptions = useMemo(() => {
     return (doctors || []).map((doc) => ({
@@ -240,7 +281,7 @@ export default function TokenHistoryScreen() {
               onChangeText={setPatientMobile}
             />
             {patientsLoading && <ActivityIndicator style={tw`mt-2`} />}
-            {patients && patientMobile.length >= 10 && (
+            {patientSearchResults?.users && patientMobile.length >= 10 && (
               <View style={tw`mt-2`}>
                 <MultiSelectDropdown
                   data={patientOptions}
@@ -274,15 +315,23 @@ export default function TokenHistoryScreen() {
                 onPress={() => {
                   // Apply staged filters to active filters
                   const newFilters: TokenHistoryFilters = {
+                    // doctorIds: selectedDoctorIds.length
+                    //   ? selectedDoctorIds.map((id) => Number(id))
+                    //   : undefined,
                     doctorIds: selectedDoctorIds,
                     patientIds: selectedPatientIds,
-                    statuses: selectedStatuses,
+                    // patientIds: selectedPatientIds.length
+                    //   ? selectedPatientIds.map((id) => Number(id))
+                    //   : undefined,
+                    statuses: selectedStatuses.length
+                      ? selectedStatuses
+                      : undefined,
                     startDate: startDate
                       ? startDate.toISOString().split("T")[0]
-                      : null,
+                      : undefined,
                     endDate: endDate
                       ? endDate.toISOString().split("T")[0]
-                      : null,
+                      : undefined,
                   };
                   setActiveFilters(newFilters);
                   setFilterVisible(false);

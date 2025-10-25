@@ -3,15 +3,14 @@ import React from 'react';
 import { ScrollView, View, ActivityIndicator } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import AddBusinessUserForm from '@/components/add-business-user-form';
-import { useGetUserById } from '@/api-hooks/user.api';
-import { useDoctorSpecializations } from '@/api-hooks/doctor.api';
+import { trpc } from '@/src/trpc';
 
 function EditBusinessUser() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const userId = parseInt(id || '0');
   
-  const { data: user, isLoading: isUserLoading, error } = useGetUserById(userId);
+  const { data: user, isLoading: isUserLoading, error } = trpc.user.getUserById.useQuery({ userId });
   const { data: doctorSpecializations, isLoading: isSpecLoading } = useDoctorSpecializations(userId);
   
   const isLoading = isUserLoading || isSpecLoading;

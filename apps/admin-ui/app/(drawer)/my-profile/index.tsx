@@ -1,5 +1,5 @@
 
-import { useGetUserById } from '@/api-hooks/user.api';
+import { trpc } from '@/src/trpc';
 import { useCurrentUserId } from '@/hooks/useCurrentUserId';
 import React, { useState } from 'react';
 import { View, Image, ScrollView, TouchableOpacity, Alert } from 'react-native';
@@ -13,7 +13,7 @@ export default function MyProfile() {
   const roles = useRoles();
   const router = useRouter();
   
-  const { data: user, isLoading, isError, refetch } = useGetUserById(userId || 0);
+  const { data: user, isLoading, isError, refetch } = trpc.user.getUserById.useQuery({ userId: userId || 0 });
   const [showAllInfo, setShowAllInfo] = useState(false);
 
   // Determine user type based on roles

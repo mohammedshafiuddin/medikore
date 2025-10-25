@@ -8,12 +8,11 @@ import React, { useEffect } from "react";
 import { useRouter } from "expo-router";
 import { Formik } from "formik";
 import * as Yup from "yup";
-import {
-  useCreateBusinessUser,
-  useUpdateBusinessUser,
-} from "@/api-hooks/user.api";
-import { useSpecializations } from "@/api-hooks/common.api";
-import { useGetHospitals } from "@/api-hooks/hospital.api";
+// TODO: useCreateBusinessUser and useUpdateBusinessUser need to be implemented
+// import {
+//   useUpdateBusinessUser,
+// } from "@/api-hooks/user.api";
+import { trpc } from "@/src/trpc";
 
 // Define validation schema using Yup
 const getBusinessUserSchema = (isEditing: boolean) => {
@@ -147,16 +146,17 @@ function AddBusinessUserForm({
   fixedValues,
 }: AddBusinessUserFormProps) {
   const router = useRouter();
-  const createBusinessUserMutation = useCreateBusinessUser();
-  const updateBusinessUserMutation = userData?.id
-    ? useUpdateBusinessUser(userData.id)
-    : null;
+  // TODO: Implement tRPC procedures for business user creation/update
+  // const createBusinessUserMutation = trpc.user.createBusinessUser.useMutation();
+  // const updateBusinessUserMutation = userData?.id
+  //   ? trpc.user.updateBusinessUser.useMutation()
+  //   : null;
   const { data: specializationsList, isLoading: isLoadingSpecializations } =
-    useSpecializations();
-  const { data: hospitals, isLoading: isLoadingHospitals } = useGetHospitals();
+    trpc.specialization.getSpecializations.useQuery();
+  const { data: hospitals, isLoading: isLoadingHospitals } = trpc.hospital.getHospitals.useQuery();
 
   const hospitalOptions =
-    hospitals?.hospitals.map((hospital) => ({
+    hospitals?.map((hospital) => ({
       label: hospital.name,
       value: hospital.id,
     })) || [];
@@ -216,22 +216,23 @@ function AddBusinessUserForm({
           } as any);
         }
 
-        updateBusinessUserMutation!.mutate(formData, {
-          onSuccess: () => {
-            Alert.alert("Success", "Business user updated successfully!", [
-              {
-                text: "OK",
-                onPress: () => {
-                  if (onSuccess) {
-                    onSuccess();
-                  } else {
-                    router.push("/(drawer)/admin-panel/manage-business-users");
-                  }
-                },
-              },
-            ]);
-          },
-        });
+        // TODO: Implement update mutation
+        // updateBusinessUserMutation!.mutate(formData, {
+        //   onSuccess: () => {
+        //     Alert.alert("Success", "Business user updated successfully!", [
+        //       {
+        //         text: "OK",
+        //         onPress: () => {
+        //           if (onSuccess) {
+        //             onSuccess();
+        //           } else {
+        //             router.push("/(drawer)/admin-panel/manage-business-users");
+        //           }
+        //         },
+        //       },
+        //     ]);
+        //   },
+        // });
       } else {
         // Create new user
         const userPayload = {
@@ -269,22 +270,23 @@ function AddBusinessUserForm({
           } as any);
         }
 
-        await createBusinessUserMutation.mutateAsync(formData, {
-          onSuccess: () => {
-            Alert.alert("Success", "Business user added successfully!", [
-              {
-                text: "OK",
-                onPress: () => {
-                  if (onSuccess) {
-                    onSuccess();
-                  } else {
-                    router.push("/(drawer)/admin-panel/manage-business-users");
-                  }
-                },
-              },
-            ]);
-          },
-        });
+        // TODO: Implement create mutation
+        // await createBusinessUserMutation.mutateAsync(formData, {
+        //   onSuccess: () => {
+        //     Alert.alert("Success", "Business user added successfully!", [
+        //       {
+        //         text: "OK",
+        //         onPress: () => {
+        //           if (onSuccess) {
+        //             onSuccess();
+        //           } else {
+        //             router.push("/(drawer)/admin-panel/manage-business-users");
+        //           }
+        //         },
+        //       },
+        //     ]);
+        //   },
+        // });
       }
     } catch (error: any) {
       Alert.alert(

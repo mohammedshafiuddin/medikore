@@ -18,11 +18,12 @@ import { useFocusEffect, usePathname, useRouter } from "expo-router";
 import queryClient from "@/utils/queryClient";
 import { DeviceEventEmitter } from "react-native";
 import { FORCE_LOGOUT_EVENT, SESSION_EXPIRED_MSG } from "common-ui/src/lib/const-strs";
-import { useLogin, useLogout } from "@/api-hooks/auth.api";
-import {
-  useUserResponsibilities,
-  UserResponsibilities,
-} from "@/api-hooks/user.api";
+import { trpc } from "@/src/trpc";
+
+interface UserResponsibilities {
+  hospitalAdminFor: number | null;
+  secretaryFor: number[];
+}
 import { InfoToast, SuccessToast } from "@/services/toaster";
 import { useNotification } from "@/services/notif-service/notif-context";
 
@@ -63,7 +64,8 @@ export const AuthContext = createContext<AuthContextType | undefined>(
 );
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const { mutate: loginApi, isPending: isLoggingIn, error: loginError } = useLogin();
+  const loginMutation = trpc.auth.login.useMutation();
+  const logoutMutation = trpc.auth.logout.useMutation();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [roles, setRoles] = useState<string[] | null>(null);
   const [userId, setUserId] = useState<number | null>(null);
@@ -73,13 +75,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setRoles(r);
   };
 
-  console.log({loginError})
-  
-
   useEffect(() => {
     refreshRoles();
   }, []);
-  const { mutate: logoutApi } = useLogout();
   const router = useRouter();
   const [responsibilitiesError, setResponsibilitiesError] =
     useState<Error | null>(null);
@@ -90,7 +88,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     isFetching: responsibilitiesFetching,
     refetch: refetchResponsibilities,
     error: queryError,
-  } = useUserResponsibilities(userId);
+  } = trpc.user.getUserResponsibilities.useQuery();
   
 
   React.useEffect(() => {
@@ -126,10 +124,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       pathname === "/";
 
     if (!isSessionExpired) {
-      logoutApi({} as any, {
+      logoutMutation.mutate(undefined, {
         onSuccess: () => {},
         onSettled: () => {
-          
+
           if (!pageConditon) {
             router.replace({
               pathname: "/login" as any,
@@ -155,7 +153,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const loginFunc = async (data: LoginFormInputs) => {
-    loginApi(data, {
+    loginMutation.mutate({ ...data, expoPushToken: data.expoPushToken || undefined }, {
       onSuccess: async (result) => {
 
         // refetchUserId();
@@ -165,7 +163,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUserId(result.user.id);
 
         await saveJWT(result.token);
-        
+
         // Update login state in auth context
         setIsLoggedIn(true);
 
@@ -219,8 +217,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         refreshRoles,
         loginFunc,
         userId,
-        isLoggingIn,
-        loginError: loginError?.message
+        isLoggingIn: loginMutation.isPending,
+        loginError: loginMutation.error?.message
       }}
     >
       {children}

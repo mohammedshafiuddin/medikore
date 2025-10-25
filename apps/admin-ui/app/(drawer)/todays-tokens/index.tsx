@@ -7,14 +7,13 @@ import {
   TouchableOpacity,
 } from "react-native";
 import AppContainer from "@/components/app-container";
-import { BottomDropdown, MyText, SearchBar , tw } from "common-ui";
-import { useDoctorTodaysTokens, useSearchDoctorTokens } from "@/api-hooks/token.api";
+import { BottomDropdown, MyText, SearchBar, tw } from "common-ui";
+import { trpc } from "@/src/trpc";
 import { DoctorTodayToken } from "common-ui/shared-types";
 import { Ionicons } from "@expo/vector-icons";
 import DoctorTokenCard from "./DoctorTokenCard";
 import { LinearGradient } from "expo-linear-gradient";
 import TabNavigation from "@/components/TabNavigation";
-import { useGetMyDoctors } from "@/api-hooks/my-doctors.api";
 
 export default function DoctorTokensPage() {
   const router = useRouter();
@@ -34,9 +33,24 @@ export default function DoctorTokensPage() {
   const [activeTab, setActiveTab] = useState<TabType>("UPCOMING");
 
   const { data, isLoading, isError, error, refetch } =
-    useDoctorTodaysTokens(doctorId);
-  const { data: doctorsData } = useGetMyDoctors({ enabled: true });
-  const { data: searchResults } = useSearchDoctorTokens(doctorId, searchText);
+    trpc.token.getDoctorTodaysTokens.useQuery(
+      { doctorId: doctorId as number },
+      {
+        enabled: doctorId !== null,
+      }
+    );
+  const { data: doctorsData } = trpc.myDoctors.getMyDoctors.useQuery();
+  const { data: searchResults } = trpc.token.searchDoctorTokens.useQuery(
+    {
+      doctorId: doctorId as number,
+      query:searchText,
+    },
+    {
+      enabled: searchText.length > 0 && doctorId !== null,
+    }
+  );
+  console.log({data, doctorsData, searchResults})
+  
 
   React.useEffect(() => {
     if (doctorsData && doctorsData.length > 0) {
@@ -125,12 +139,10 @@ export default function DoctorTokensPage() {
                   </TouchableOpacity>
                   <ViewDoctorDetailsButton doctorId={doctorId!} />
                 </View>
-              ) : data?.tokens && data.tokens.length > 0 ? (
-                filterTokensByStatus(data.tokens).map(
-                  (token: DoctorTodayToken) => (
-                    <DoctorTokenCard key={token.id} token={token} />
-                  )
-                )
+              ) : data && data.tokens.length > 0 ? (
+                filterTokensByStatus(data.tokens).map((token: DoctorTodayToken) => (
+                  <DoctorTokenCard key={token.id} token={token} />
+                ))
               ) : (
                 <View
                   style={tw`bg-white p-8 rounded-2xl shadow-lg items-center`}
@@ -145,7 +157,9 @@ export default function DoctorTokensPage() {
             </>
           ) : (
             <View style={tw`bg-white p-8 rounded-2xl shadow-lg`}>
-              {searchResults?.map((token) => <DoctorTokenCard key={token.id} token={token} />)}
+              {searchResults?.map((token:any) => (
+                <DoctorTokenCard key={token.id} token={token} />
+              ))}
             </View>
           )}
         </View>
@@ -154,12 +168,13 @@ export default function DoctorTokensPage() {
   );
 }
 
-
 interface ViewDoctorDetailsButtonProps {
   doctorId: number;
 }
 
-const ViewDoctorDetailsButton: React.FC<ViewDoctorDetailsButtonProps> = ({ doctorId }) => {
+const ViewDoctorDetailsButton: React.FC<ViewDoctorDetailsButtonProps> = ({
+  doctorId,
+}) => {
   const router = useRouter();
 
   const handlePress = () => {
@@ -171,7 +186,9 @@ const ViewDoctorDetailsButton: React.FC<ViewDoctorDetailsButtonProps> = ({ docto
       style={tw`bg-blue-500 px-5 py-3 rounded-xl mt-4`}
       onPress={handlePress}
     >
-      <MyText style={tw`text-white font-bold text-center`}>Open Token Slots</MyText>
+      <MyText style={tw`text-white font-bold text-center`}>
+        Open Token Slots
+      </MyText>
     </TouchableOpacity>
   );
 };

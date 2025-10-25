@@ -7,10 +7,11 @@ import {
   TouchableOpacity,
   RefreshControl,
 } from "react-native";
-import {
-  useHospitalTodaysTokens,
-  useDoctorTodaysTokens,
-} from "@/api-hooks/token.api";
+// Migrated to tRPC
+// import {
+//   useHospitalTodaysTokens,
+//   useDoctorTodaysTokens,
+// } from "@/api-hooks/token.api";
 import { getJWT } from "@/hooks/useJWT";
 import { ThemedView } from "@/components/ThemedView";
 import { useRouter } from "expo-router";
@@ -47,7 +48,7 @@ function Index(props: Props) {
     error: hospitalError,
     isError: isHospitalError,
     refetch: refetchHospital,
-  } = useHospitalTodaysTokens();
+  } = trpc.token.getHospitalTodaysTokens.useQuery();
 
   // Fetch selected doctor's tokens if a doctor is selected
   const {
@@ -56,7 +57,10 @@ function Index(props: Props) {
     error: doctorError,
     isError: isDoctorError,
     refetch: refetchDoctor,
-  } = useDoctorTodaysTokens(selectedDoctorId || 0);
+  } = trpc.token.getDoctorTodaysTokens.useQuery(
+    { doctorId: selectedDoctorId! },
+    { enabled: !!selectedDoctorId }
+  );
 
   // Handle pull-to-refresh
   const onRefresh = async () => {

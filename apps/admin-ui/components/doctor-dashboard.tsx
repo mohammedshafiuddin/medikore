@@ -3,9 +3,10 @@ import { View, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 're
 import { tw , MyText } from 'common-ui';
 import { ThemedView } from '@/components/ThemedView';
 import { useThemeColor } from '@/hooks/useThemeColor';
-import { useDoctorTodaysTokens, useHospitalTodaysTokens , useUpdateTokenStatus } from '@/api-hooks/token.api';
+import { trpc } from '@/src/trpc';
 import { useCurrentUserId } from '@/hooks/useCurrentUserId';
-import { DoctorTodayToken } from 'shared-types';
+// Migrated to tRPC - hooks removed
+import { DoctorTodayToken } from 'common-ui/shared-types';
 import DoctorTokenCard from '@/app/(drawer)/todays-tokens/DoctorTokenCard';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -20,27 +21,26 @@ const DoctorDashboard: React.FC<Props> = (props) => {
   
   // Fetch today's tokens for the current doctor
   const {
-    data: doctorTokensData,
-    isLoading: isLoadingTokens,
-    isError: isTokensError,
-    error: tokensError,
-    refetch: refetchTokens
-  } = useDoctorTodaysTokens(userId || 0);
-  
-  // Use the update token status hook
-  const { mutate: updateTokenStatus } = useUpdateTokenStatus();
+    data: todaysTokens,
+    isLoading,
+    error,
+    refetch,
+  } = trpc.token.getDoctorTodaysTokens.useQuery(
+    { doctorId: userId! },
+    { enabled: !!userId }
+  );
+
+  const { mutate: updateTokenStatus } = trpc.token.updateTokenStatus.useMutation();
   
   // State for consultation notes
   const [consultationNotes, setConsultationNotes] = useState<Record<number, string>>({});
   
   // Find the current token (in progress)
-  const currentToken = doctorTokensData?.tokens.find(
-    token => token.status === 'IN_PROGRESS'
+  const currentToken = todaysTokens?.tokens.find(
+    (token: DoctorTodayToken) => token.status === "IN_PROGRESS"
   );
-  
-  // Filter upcoming tokens
-  const upcomingTokens = doctorTokensData?.tokens.filter(
-    token => token.status === 'UPCOMING'
+  const upcomingTokens = todaysTokens?.tokens.filter(
+    (token: DoctorTodayToken) => token.status === "UPCOMING"
   ) || [];
   
   // Handle adding consultation notes
@@ -71,7 +71,7 @@ const DoctorDashboard: React.FC<Props> = (props) => {
       });
     }
     
-    refetchTokens();
+    refetch();
   };
   
   // Handle marking patient as no-show
@@ -88,7 +88,7 @@ const DoctorDashboard: React.FC<Props> = (props) => {
               tokenId, 
               status: 'MISSED'
             });
-            refetchTokens();
+            refetch();
           }
         }
       ]
@@ -102,7 +102,7 @@ const DoctorDashboard: React.FC<Props> = (props) => {
         <View style={tw`mb-6`}>
           <MyText style={tw`text-2xl font-bold`}>Doctor Dashboard</MyText>
           <MyText style={tw`text-gray-500`}>
-            {doctorTokensData?.date ? new Date(doctorTokensData.date).toLocaleDateString() : 'Today'}
+            {todaysTokens?.date ? new Date(todaysTokens.date).toLocaleDateString() : 'Today'}
           </MyText>
         </View>
         
@@ -110,19 +110,19 @@ const DoctorDashboard: React.FC<Props> = (props) => {
         <View style={tw`bg-white dark:bg-gray-800 rounded-xl shadow-md p-4 mb-6`}>
           <View style={tw`flex-row justify-between items-center mb-3`}>
             <MyText style={tw`text-lg font-bold`}>Current Consultation</MyText>
-            {doctorTokensData?.currentTokenNumber && (
+            {todaysTokens?.currentTokenNumber && (
               <View style={tw`bg-blue-500 px-3 py-1 rounded-full`}>
                 <MyText style={tw`text-white font-bold`}>IN PROGRESS</MyText>
               </View>
             )}
           </View>
           
-          {isLoadingTokens ? (
+          {          isLoading ? (
             <View style={tw`items-center py-4`}>
               <ActivityIndicator size="small" color={accentColor} />
               <MyText style={tw`mt-2 text-gray-500`}>Loading consultation status...</MyText>
             </View>
-          ) : isTokensError ? (
+          ) :           !!error ? (
             <View style={tw`bg-red-50 dark:bg-red-900 p-3 rounded-lg`}>
               <MyText style={tw`text-red-600 dark:text-red-200`}>
                 Error loading consultation status
@@ -171,7 +171,7 @@ const DoctorDashboard: React.FC<Props> = (props) => {
                 No active consultation
               </MyText>
               <MyText style={tw`text-gray-500 text-center mt-1`}>
-                {doctorTokensData?.totalTokens ? `${doctorTokensData.completedTokens} of ${doctorTokensData.totalTokens} completed` : 'No tokens for today'}
+                {todaysTokens?.totalTokens ? `${todaysTokens.completedTokens} of ${todaysTokens.totalTokens} completed` : 'No tokens for today'}
               </MyText>
             </View>
           )}
@@ -183,12 +183,12 @@ const DoctorDashboard: React.FC<Props> = (props) => {
           <View style={tw`flex-row justify-between`}>
             <StatCard 
               title="Total Tokens" 
-              value={doctorTokensData?.totalTokens || 0} 
+              value={todaysTokens?.totalTokens || 0} 
               color="blue" 
             />
             <StatCard 
               title="Completed" 
-              value={doctorTokensData?.completedTokens || 0} 
+              value={todaysTokens?.completedTokens || 0} 
               color="green" 
             />
             <StatCard 
@@ -208,7 +208,7 @@ const DoctorDashboard: React.FC<Props> = (props) => {
           
           {upcomingTokens.length > 0 ? (
             <View>
-              {upcomingTokens.map((token) => (
+              {upcomingTokens.map((token: DoctorTodayToken) => (
                 <DoctorTokenCard 
                   key={token.id} 
                   token={token} 

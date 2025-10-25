@@ -3,7 +3,7 @@ import { View, TouchableOpacity , ActivityIndicator } from "react-native";
 import { tw , MyText , ROLE_NAMES } from "common-ui";
 import AddBusinessUserForm from "@/components/add-business-user-form";
 import { ThemedView } from "@/components/ThemedView";
-import { useGetUserById } from "@/api-hooks/user.api";
+import { trpc } from "@/src/trpc";
 import { useThemeColor } from "@/hooks/useThemeColor";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -25,7 +25,7 @@ export default function DoctorEditPage({ params }: DoctorEditPageProps) {
   const router = useRouter();
 
   // Fetch doctor details
-  const { data: doctorDetails, isLoading, isError } = useGetUserById(Number(doctorId));
+  const { data: doctorDetails, isLoading, isError } = trpc.user.getUserById.useQuery({ userId: Number(doctorId) });
 
   if (isLoading) {
     return (

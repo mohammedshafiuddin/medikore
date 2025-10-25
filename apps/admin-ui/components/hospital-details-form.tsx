@@ -2,11 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { View, Alert } from 'react-native';
 import { Formik } from 'formik';
 import * as Yup from 'yup';
-import { tw , MyText , MyTextInput , MyButton , CustomDropdown, DropdownOption , MultiSelectDropdown } from 'common-ui';
+import { tw , MyText , MyTextInput , MyButton , CustomDropdown , MultiSelectDropdown } from 'common-ui';
 import { useRoles } from '@/components/context/roles-context';
-import { useGetPotentialHospitalAdmins, PotentialHospitalAdmin } from '@/api-hooks/hospital.api';
-import { useGetUnassignedDoctors, useAddDoctorsToHospital, useRemoveDoctorFromHospital } from '@/api-hooks/doctor.api';
-import { Doctor } from 'shared-types';
+import { trpc } from '@/src/trpc';
+import type { PotentialHospitalAdmin } from '@/api-hooks/hospital.api';
+
 
 // Define validation schema using Yup
 const HospitalSchema = Yup.object().shape({
@@ -49,11 +49,11 @@ function HospitalDetailsForm({
 }: HospitalDetailsFormProps) {
   const roles = useRoles();
   const isAdmin = roles?.includes('admin');
-  const { data: potentialAdmins, isLoading: isLoadingAdmins } = useGetPotentialHospitalAdmins();
-  const { data: unassignedDoctors, isLoading: isLoadingDoctors } = useGetUnassignedDoctors();
-  
-  const addDoctorsMutation = useAddDoctorsToHospital();
-  const removeDoctorMutation = useRemoveDoctorFromHospital();
+  const { data: potentialAdmins, isLoading: isLoadingAdmins } = trpc.hospital.getPotentialHospitalAdmins.useQuery();
+  const { data: unassignedDoctors, isLoading: isLoadingDoctors } = trpc.doctor.getUnassignedDoctors.useQuery();
+
+  const addDoctorsMutation = trpc.doctor.addDoctorsToHospital.useMutation();
+  const removeDoctorMutation = trpc.doctor.removeDoctorFromHospital.useMutation();
   
   // Transform potential admins data to dropdown options
   const adminOptions = potentialAdmins ? potentialAdmins.map(admin => ({
@@ -166,7 +166,7 @@ function HospitalDetailsForm({
             <MultiSelectDropdown
               placeholder={isLoadingDoctors ? "Loading doctors..." : "Select Doctors"}
               value={values.doctorIds ? values.doctorIds.split(",") : []}
-              data={unassignedDoctors?.map((doc: Doctor) => ({
+              data={unassignedDoctors?.map((doc: any) => ({
                 label: `${doc.name} (${doc.username})`,
                 value: doc.id.toString()
               })) || []}

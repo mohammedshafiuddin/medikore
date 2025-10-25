@@ -3,7 +3,7 @@ import { View, ScrollView, Image, TouchableOpacity, Alert, KeyboardAvoidingView,
 import { Ionicons } from '@expo/vector-icons';
 import { MyText , tw } from "common-ui";
 import { useRouter } from 'expo-router';
-import { useGetUserById, useUpdateBusinessUser } from '@/api-hooks/user.api';
+import { trpc } from '@/src/trpc';
 import { useCurrentUserId } from '@/hooks/useCurrentUserId';
 import { ThemedView } from '@/components/ThemedView';
 import { Formik, FormikProps } from 'formik';
@@ -23,7 +23,7 @@ export default function EditProfile() {
   const router = useRouter();
   const { userId } = useCurrentUserId();
   
-  const { data: user, isLoading, isError, refetch } = useGetUserById(userId || 0);
+  const { data: user, isLoading, isError, refetch } = trpc.user.getUserById.useQuery({ userId: userId || 0 });
   const { mutate: updateBusinessUser, isPending: isUpdating } = useUpdateBusinessUser(userId || 0);
   
   const [selectedImage, setSelectedImage] = useState<any>(null);

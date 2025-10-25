@@ -1,12 +1,7 @@
 import { MyText , MyTextInput , MyButton , useTheme , tw } from "common-ui";
 import React from "react";
 import { View, Alert, Image, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
-import {
-  CreateUserPayload,
-  useCreateBusinessUser,
-  CreateUserResponse,
-  useCreateUser,
-} from "@/api-hooks/user.api";
+import { trpc } from "@/src/trpc";
 import { useRouter } from "expo-router";
 import { Formik } from "formik";
 import * as Yup from "yup";
@@ -42,18 +37,14 @@ function Index(props: Props) {
     null
   );
   useHideDrawerHeader();
-  const {
-    mutate: createUser,
-    isPending: isCreatingUser,
-    error: createUserError,
-  } = useCreateUser();
+  const { mutate: signup, isPending: isCreatingUser, error: createUserError } = trpc.auth.signup.useMutation();
 
   const handleProfilePicUpload = usePickImage({
     setFile: setProfilePic,
     multiple: false,
   });
 
-  const initialValues: CreateUserPayload & { confirmPassword: string } = {
+  const initialValues = {
     name: "",
     email: "",
     mobile: "",
@@ -64,27 +55,15 @@ function Index(props: Props) {
 
   const handleSubmit = async (values: typeof initialValues) => {
     try {
-      
       const { confirmPassword, ...userData } = values;
-      // Convert to FormData
-      const formData = new FormData();
-      Object.entries(userData).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) {
-          formData.append(key, value as string);
-        }
-      });
-      // Attach profilePic property if present
-      if (profilePic && profilePic.uri) {
-        formData.append('profilePic', {
-          uri: profilePic.uri,
-          name: 'profile.jpg',
-          type: 'image/jpeg',
-        } as any);
-      }
 
-      
-      createUser(formData, {
-        onSuccess: (data: CreateUserResponse) => {
+      // For now, we'll skip profile pic upload in tRPC version
+      // TODO: Implement profile pic upload in tRPC
+      signup({
+        ...userData,
+        role: 'patient', // Default role for signup
+      }, {
+        onSuccess: (data) => {
           Alert.alert(
             "Success",
             "Account created successfully! Please login.",
@@ -97,7 +76,6 @@ function Index(props: Props) {
           );
         },
         onError: (error: any) => {
-          
           Alert.alert(
             "Error",
             error.message || "Failed to create account. Please try again."
@@ -105,7 +83,6 @@ function Index(props: Props) {
         },
       });
     } catch (error) {
-      
       console.error("Signup error:", error);
       Alert.alert(
         "Error",
