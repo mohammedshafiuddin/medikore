@@ -28,7 +28,6 @@
     /* Modules */
     "module": "commonjs",
     "baseUrl": ".",
-    "baseUrl": ".",
     "paths": {
       "shared-types": ["../shared-types"],
       "@commonTypes": ["../../packages/ui/shared-types"],
